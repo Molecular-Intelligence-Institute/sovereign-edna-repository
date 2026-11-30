@@ -1,0 +1,105 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: edna
+      POSTGRES_PASSWORD: edna_sovereign_dev
+      POSTGRES_DB: sovereign_edna
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edna -d sovereign_edna"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  object-storage:
+    # S3-compatible object storage enforcing per-community raw/ and harmonized/ zones
+    image: adobe/s3mock:latest
+    environment:
+      initialBuckets: tribal-edna-repository
+      retainFilesOnExit: "true"
+      root: /s3data
+    ports:
+      - "9090:9090"
+    volumes:
+      - s3data:/s3data
+
+  backup-sftp:
+    # Secondary backup server at partner institution reached strictly via SFTP + SSH key (D4I Fig. 2)
+    image: atmoz/sftp:alpine
+    command: partnerbackup::1001:100:upload/backups
+    ports:
+      - "2222:22"
+    volumes:
+      - ./infra/sftp/sftp_backup_ed25519.pub:/home/partnerbackup/.ssh/keys/sftp_backup_ed25519.pub:ro
+      - sftpbackup:/home/partnerbackup/upload
+
+  keycloak:
+    # Front-end & back-end authorization (D4I Fig. 2) with pre-imported local accounts + Google OAuth IdP
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_sovereign_dev
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-configure-google-oauth-client-id}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-configure-google-oauth-client-secret}
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./infra/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      object-storage:
+        condition: service_started
+      backup-sftp:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+psycopg2://edna:edna_sovereign_dev@postgres:5432/sovereign_edna
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_URL: http://localhost:8081
+      KEYCLOAK_REALM: sovereign-edna
+      KEYCLOAK_CLIENT_ID: edna-portal
+      ENABLE_DEMO_PERSONA_HEADERS: "true"
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT_URL: http://object-storage:9090
+      S3_ACCESS_KEY: sovereign_access
+      S3_SECRET_KEY: sovereign_secret
+      S3_BUCKET_NAME: tribal-edna-repository
+      BACKUP_SFTP_ENABLED: "true"
+      BACKUP_SFTP_HOST: backup-sftp
+      BACKUP_SFTP_PORT: "22"
+      BACKUP_SFTP_USERNAME: partnerbackup
+      BACKUP_SFTP_PRIVATE_KEY_PATH: /app/keys/sftp/sftp_backup_ed25519
+      BACKUP_SFTP_REMOTE_DIR: /upload/backups
+      LEDGER_KEYS_DIR: /app/keys/ledger
+      OBIS_GBIF_NETWORK_PUBLISH_ENABLED: "false"
+      AUTO_SEED: "true"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./infra/sftp:/app/keys/sftp:ro
+      - ledgerkeys:/app/keys/ledger
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  pgdata:
+  s3data:
+  sftpbackup:
+  ledgerkeys:

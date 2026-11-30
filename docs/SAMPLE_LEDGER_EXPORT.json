@@ -1,0 +1,191 @@
+{
+  "repository": "Sovereign eDNA Data Repository (Reference PoC \u2014 Non-Adopted Demo)",
+  "community_scope": "Tidelands Salmon & Creek Stewardship Council (Fictional Demo Community)",
+  "exported_at_utc": "2026-11-11T21:28:59.355940+00:00",
+  "verification": {
+    "valid": true,
+    "checked_count": 8,
+    "head_hash": "bc7484e2cc0796c20c5184c5d9d8aef3c7c5c6f0e6b2bfb3beef9bef0111f145",
+    "first_invalid_sequence": null,
+    "errors": [],
+    "verified_at_utc": "2026-11-11T21:28:59.355929+00:00"
+  },
+  "entries": [
+    {
+      "sequence_id": 1,
+      "timestamp_utc": "2026-11-11T21:28:58.795713+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "POLICY_INITIALIZED",
+      "target_objects": {
+        "policy_id": "pol-tcsc-v1",
+        "version": 1
+      },
+      "policy_version_id": "v1",
+      "rationale": "Initialized declarative consent tier policy in database.",
+      "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "entry_hash": "cb089cca45d49ef8748dc18bf56a5051dd39df1b619b5d0f7d93cd5153f32172",
+      "signature": "+kCzB9RJzISqu3JjG0mT5tNFvu3xvePEyxd4yoLaict/XMjeAYlI4DEbqBQhbu7DlEMdACnassc6pBITWqORCg==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 2,
+      "timestamp_utc": "2026-11-11T21:28:58.839459+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "DATASET_INGESTED",
+      "target_objects": {
+        "dataset_id": "ds-freshwater-001",
+        "project_id": "TCSC-FW-2026-12S",
+        "samples": 22,
+        "tier": "request"
+      },
+      "policy_version_id": "v1",
+      "rationale": "Ingested FAIRe stream eDNA survey with 2 culturally sensitive sample overrides.",
+      "previous_hash": "cb089cca45d49ef8748dc18bf56a5051dd39df1b619b5d0f7d93cd5153f32172",
+      "entry_hash": "bb5e2a6b5b1fc66ad3fc811825b3e74cdc9c2a1153278b0aa307143f8d61aabd",
+      "signature": "E1+D+zBuWkZNTOBXJ+31PStBvoafjtpe4LzARPDDZH/nzwLY5jhPS5HEITkcTz9aDYO6taj5ZMqegG58oIM1DQ==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 3,
+      "timestamp_utc": "2026-11-11T21:28:58.840634+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "DATASET_INGESTED",
+      "target_objects": {
+        "dataset_id": "ds-estuary-002",
+        "project_id": "TCSC-EST-2026-COI",
+        "samples": 20,
+        "tier": "open_with_attribution"
+      },
+      "policy_version_id": "v1",
+      "rationale": "Ingested FAIRe estuary eDNA survey with Local Contexts BC/TK Labels.",
+      "previous_hash": "bb5e2a6b5b1fc66ad3fc811825b3e74cdc9c2a1153278b0aa307143f8d61aabd",
+      "entry_hash": "b71821a2f224f3f5ec598fc494b76d0209c1bda4068e463b67e6f8f91b9307d6",
+      "signature": "y8ck6iEdmp/jQIi7V9wYJlyWYx2KAFm+/MCI0tZE45oXeDJAT3A7qC1obxB8ZFddZ9zL/1hMm1cqPoeMelEZCQ==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 4,
+      "timestamp_utc": "2026-11-11T21:28:58.846936+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "DATASET_HARMONIZED",
+      "target_objects": {
+        "dataset_id": "ds-freshwater-001",
+        "project_id": "TCSC-FW-2026-12S",
+        "harmonized_storage_key": "local://communities/tidelands-creek-demo/harmonized/TCSC-FW-2026-12S_harmonized.json",
+        "sample_count": 22,
+        "detection_count": 65
+      },
+      "policy_version_id": "v1",
+      "rationale": "Dataset harmonized in dedicated workspace per community opt-in agreement.",
+      "previous_hash": "b71821a2f224f3f5ec598fc494b76d0209c1bda4068e463b67e6f8f91b9307d6",
+      "entry_hash": "fd34bf6ad4e03329014795647cfb6fe838d9cb8b78a839b655437dd80a8ae549",
+      "signature": "POi5lcKH/i2aOe4DgmTHVXznYRkETOvrl6X3WxZzXaPHVbmFRFkew2CMjvMm7QePrV0L+BCtjHdThZosIkiwDQ==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 5,
+      "timestamp_utc": "2026-11-11T21:28:58.849239+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "DATASET_HARMONIZED",
+      "target_objects": {
+        "dataset_id": "ds-estuary-002",
+        "project_id": "TCSC-EST-2026-COI",
+        "harmonized_storage_key": "local://communities/tidelands-creek-demo/harmonized/TCSC-EST-2026-COI_harmonized.json",
+        "sample_count": 20,
+        "detection_count": 60
+      },
+      "policy_version_id": "v1",
+      "rationale": "Dataset harmonized in dedicated workspace per community opt-in agreement.",
+      "previous_hash": "fd34bf6ad4e03329014795647cfb6fe838d9cb8b78a839b655437dd80a8ae549",
+      "entry_hash": "816ff0f6b418021560fc65183c87ddf27d47da6731b928678eaa73c55f85cf3c",
+      "signature": "mhYYMvKZIzfmJK+pWJEuD2Ypayzm1s3okSMP5SBA3WQJxQl3YRv3R7G4Ueasp27uif0VlOybPEIHdvyvU44RAw==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 6,
+      "timestamp_utc": "2026-11-11T21:28:58.852882+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "tribal_decision_maker",
+      "action_type": "GATE2_APPROVED_WORKSPACE_PROVISIONED",
+      "target_objects": {
+        "request_id": "req-group-a-001",
+        "workspace_id": "ws-group-a-001",
+        "agreement_id": "agr-use-group-a",
+        "approved_user_ids": [
+          "usr-res-maya"
+        ],
+        "denied_or_deferred_group_members": [
+          "usr-res-evan"
+        ]
+      },
+      "policy_version_id": "v1",
+      "rationale": "Provisioned download-disabled workspace for Group A (Dr. Maya Lin only).",
+      "previous_hash": "816ff0f6b418021560fc65183c87ddf27d47da6731b928678eaa73c55f85cf3c",
+      "entry_hash": "dd221ae8cd75a7ffdaf1d6754bf5842691a1dec402c1d73f7180043bbc5ee4ee",
+      "signature": "WRzLLC+Byvs2tZzO5AxROGG7Kl7VEvkmIkmdX+8ic0eQ1r41hyxdBmpzgh/PehYwLo/uWbrUCJ7lITSbuYoQDQ==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 7,
+      "timestamp_utc": "2026-11-11T21:28:58.861067+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "DWCA_PUBLISHED_OBIS_GBIF",
+      "target_objects": {
+        "dataset_id": "ds-estuary-002",
+        "product_request_id": "prod-estuary-obis-gbif-001",
+        "target_portal": "OBIS_AND_GBIF",
+        "payload_sha256": "bed723dbf28eac12def47a989c8b9c1b93c34b4182fac7714c7e4e159488486a",
+        "exported_record_count": 50,
+        "excluded_sensitive_count": 10,
+        "applied_precision": "10km_grid"
+      },
+      "policy_version_id": "v1",
+      "rationale": "Gate 3 approved Darwin Core Archive + DNADerivedData exported with BC/TK Labels.",
+      "previous_hash": "dd221ae8cd75a7ffdaf1d6754bf5842691a1dec402c1d73f7180043bbc5ee4ee",
+      "entry_hash": "0f95cd1f2d225f938dc206d375122cfa5a0ed1fee95670156d83a8aa8f23057f",
+      "signature": "i7Q4jJ8hb0i/g9dUewH2zh0eaC48RcUpvugnQMMoY5hzfs6m3qWOGjlt+7ioime0Ax8sDgFwFiE03NKAqMfwDw==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "sequence_id": 8,
+      "timestamp_utc": "2026-11-11T21:28:58.916373+00:00",
+      "community_id": "comm-tcsc-fictional",
+      "actor_id": "usr-steward-nadia",
+      "actor_name": "Nadia Tahoma (Data Steward)",
+      "actor_role": "data_steward",
+      "action_type": "ENCRYPTED_PARTNER_BACKUP_SYNCED",
+      "target_objects": {
+        "backup_id": "af4574a3-2bbe-4d23-87ee-cd4a8e10f240",
+        "bundle_sha256": "5638f0a610d257b4ea982d10c1ae9ca075cbb5359c0fcc9487a54e00d4d5b047",
+        "transport_method": "local_encrypted_staging_fallback",
+        "remote_sftp_path": "/var/folders/1h/dtvlb51n23ncx6nn91j9c15r0000gn/T/tmp.Pn1YgIBKnP/store/sftp_staged_backups/tidelands-creek-demo_backup_20261111T212858Z_5638f0a610.tar.gz.enc"
+      },
+      "policy_version_id": "v1",
+      "rationale": "Initial AES-256-GCM encrypted backup synced to partner backup server.",
+      "previous_hash": "0f95cd1f2d225f938dc206d375122cfa5a0ed1fee95670156d83a8aa8f23057f",
+      "entry_hash": "bc7484e2cc0796c20c5184c5d9d8aef3c7c5c6f0e6b2bfb3beef9bef0111f145",
+      "signature": "H/RnotRqRJW2glPggO/fqGRmkSFrZK1ePXT3Jrfd2BmowfurdekA9STRcbL4JTEfWFXs1xDaFU8HPbBe5QlECw==",
+      "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyW5JAvMvCk3FSmBHkYkeNJ5kGxmojR0dJSTLmy/JsdU=\n-----END PUBLIC KEY-----\n"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+from pydantic import BaseModel, Field
+from typing import Any
+
+
+class ActorContext(BaseModel):
+    user_id: str
+    username: str
+    display_name: str
+    email: str = ""
+    organization: str = ""
+    research_group: str | None = None
+    community_id: str | None = None
+    roles: list[str] = Field(default_factory=list)
+    auth_source: str = "keycloak_oidc"
+
+
+class DatasetGovernanceUpdate(BaseModel):
+    consent_tier: str
+    external_precision_override: str | None = None
+    sovereignty_label: str | None = None
+    tk_bc_labels: list[dict[str, Any]] | None = None
+    reason: str = Field(..., min_length=3)
+
+
+class SampleOverrideUpdate(BaseModel):
+    consent_tier_override: str | None = None
+    location_precision_override: str | None = None
+    culturally_sensitive: bool | None = None
+    cultural_sensitivity_note: str | None = None
+    reason: str = Field(..., min_length=3)
+
+
+class CommunityModeUpdate(BaseModel):
+    participation_mode: str
+    harmonization_opt_in: bool
+    federated_listing_enabled: bool
+    reason: str = Field(..., min_length=3)
+
+
+class PolicyUpdatePayload(BaseModel):
+    policy_json: dict[str, Any]
+    rationale: str = Field(..., min_length=5)
+
+
+class AgreementCreatePayload(BaseModel):
+    agreement_type: str
+    title: str
+    counterparty_name: str
+    research_group_name: str | None = None
+    approved_user_ids: list[str] = Field(default_factory=list)
+    dataset_ids: list[str] = Field(default_factory=list)
+    terms_json: dict[str, Any] = Field(default_factory=dict)
+    signed_by_community: str = ""
+    signed_by_counterparty: str = ""
+
+
+class Gate1InitialRequestCreate(BaseModel):
+    community_id: str
+    project_title: str = Field(..., min_length=5)
+    research_group_name: str = Field(..., min_length=2)
+    dataset_ids: list[str] = Field(..., min_length=1)
+    initial_summary_paragraph: str = Field(..., min_length=20)
+
+
+class Gate1DecisionPayload(BaseModel):
+    decision: str  # "approved" | "denied"
+    notes: str = Field(..., min_length=3)
+
+
+class Gate2DetailedSubmitPayload(BaseModel):
+    detailed_objectives_and_methods: str = Field(..., min_length=20)
+    requested_scope: str = Field(..., min_length=10)
+    requested_team_user_ids: list[str] = Field(..., min_length=1)
+    requested_duration_days: int = Field(default=180, ge=1, le=1825)
+    benefit_sharing_statement: str = Field(..., min_length=15)
+    reciprocity_and_reporting_plan: str = Field(..., min_length=10)
+
+
+class GateReviewPayload(BaseModel):
+    governance_body_code: str
+    # "approved" | "recommended_approval" | "changes_requested" | "denied" | "advisory_note"
+    decision: str
+    notes: str = Field(..., min_length=3)
+    approved_team_user_ids: list[str] | None = None
+    standing_conditions: str | None = None
+
+
+class ResultsReportBackPayload(BaseModel):
+    summary_title: str = Field(..., min_length=4)
+    findings_plain_language: str = Field(..., min_length=15)
+    community_benefit_outcomes: str = Field(..., min_length=10)
+
+
+class Gate3ProductRequestCreate(BaseModel):
+    community_id: str
+    workspace_id: str | None = None
+    dataset_id: str | None = None
+    product_type: str
+    title: str = Field(..., min_length=4)
+    product_overview: str = Field(..., min_length=10)
+
+
+class RevocationPayload(BaseModel):
+    reason: str = Field(..., min_length=5)
+    new_consent_tier: str | None = "closed"

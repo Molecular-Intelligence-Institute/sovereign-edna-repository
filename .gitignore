@@ -1,0 +1,16 @@
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+infra/sftp/sftp_backup_ed25519
+infra/sftp/sftp_backup_ed25519.pub
+.env
+.env.*
+!.env.example
+.DS_Store
+*.pyc
+*.db
+*.sqlite*

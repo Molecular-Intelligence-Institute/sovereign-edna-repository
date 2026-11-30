@@ -1,0 +1,142 @@
+{
+  "realm": "sovereign-edna",
+  "enabled": true,
+  "displayName": "Sovereign eDNA Data Repository (Reference PoC)",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "data_steward", "description": "Community Data Steward" },
+      { "name": "tribal_decision_maker", "description": "Governing Tribal Nation Decision Authority" },
+      { "name": "viewer", "description": "Community Internal Viewer" },
+      { "name": "program_coordinator", "description": "D4I Gate 1 Program Coordinator" },
+      { "name": "dauc_member", "description": "Data Access and Use Committee Voting Member" },
+      { "name": "tcec_member", "description": "Tribal Community Engagement Committee Voting Member" },
+      { "name": "dag_advisor", "description": "Data Advisory Group Member" },
+      { "name": "tag_advisor", "description": "Tribal Advisory Group Member" },
+      { "name": "researcher", "description": "External Researcher" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "edna-portal",
+      "name": "Sovereign eDNA Web Portal",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "google",
+      "displayName": "Google",
+      "providerId": "google",
+      "enabled": true,
+      "trustEmail": true,
+      "storeToken": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "clientId": "${env.GOOGLE_CLIENT_ID:configure-google-oauth-client-id}",
+        "clientSecret": "${env.GOOGLE_CLIENT_SECRET:configure-google-oauth-client-secret}",
+        "defaultScope": "openid profile email",
+        "syncMode": "IMPORT"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "steward_nadia",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nadia",
+      "lastName": "Tahoma",
+      "email": "nadia.steward@tidelands-demo.example.org",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["data_steward", "tribal_decision_maker"]
+    },
+    {
+      "username": "reviewer_caleb",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Caleb",
+      "lastName": "Squally",
+      "email": "caleb.council@tidelands-demo.example.org",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["tribal_decision_maker", "tag_advisor"]
+    },
+    {
+      "username": "viewer_iris",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Iris",
+      "lastName": "Kitsap",
+      "email": "iris@tidelands-demo.example.org",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["viewer"]
+    },
+    {
+      "username": "coordinator_jordan",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jordan",
+      "lastName": "Reyes",
+      "email": "jordan.coord@tdr-demo.example.org",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["program_coordinator"]
+    },
+    {
+      "username": "dauc_leilani",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Leilani",
+      "lastName": "Kealoha",
+      "email": "leilani.dauc@tdr-demo.example.org",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["dauc_member", "tcec_member", "dag_advisor"]
+    },
+    {
+      "username": "researcher_maya",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lin",
+      "email": "maya.lin@pacificwatershed.edu",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["researcher"]
+    },
+    {
+      "username": "researcher_evan",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Evan",
+      "lastName": "Ross",
+      "email": "evan.ross@pacificwatershed.edu",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["researcher"]
+    },
+    {
+      "username": "researcher_samira",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Samira",
+      "lastName": "Patel",
+      "email": "samira.patel@coastalrestoration.org",
+      "credentials": [{ "type": "password", "value": "sovereign123", "temporary": false }],
+      "realmRoles": ["researcher"]
+    }
+  ]
+}
