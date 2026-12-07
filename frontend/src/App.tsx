@@ -10,6 +10,7 @@ import {
   MapPin,
   ScrollText,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   AuthState,
@@ -22,13 +23,14 @@ import {
   startKeycloakOidcLogin,
 } from './api';
 import { DatasetsAndIngestTab } from './components/DatasetsAndIngestTab';
+import { EcosystemGovernanceTab } from './components/EcosystemGovernanceTab';
 import { LedgerTimelineTab } from './components/LedgerTimelineTab';
 import { RequestInboxTab } from './components/RequestInboxTab';
 import { ResearcherAndPublicPortal } from './components/ResearcherAndPublicPortal';
 import { SideBySideMap } from './components/SideBySideMap';
 import { StewardOverviewTab } from './components/StewardOverviewTab';
 
-type TabKey = 'overview' | 'datasets' | 'inbox' | 'map' | 'ledger' | 'portal';
+type TabKey = 'overview' | 'datasets' | 'inbox' | 'ecosystem' | 'map' | 'ledger' | 'portal';
 
 export const App: React.FC = () => {
   const [auth, setAuth] = useState<AuthState>(() => loadAuthState());
@@ -303,6 +305,16 @@ export const App: React.FC = () => {
                   </span>
                 )}
               </button>
+              <button
+                onClick={() => setActiveTab('ecosystem')}
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap ${
+                  activeTab === 'ecosystem'
+                    ? 'border-cedar-800 text-cedar-900'
+                    : 'border-transparent text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" /> Ecosystem &amp; Sovereignty
+              </button>
               {isCommunityMember && (
                 <button
                   onClick={() => setActiveTab('map')}
@@ -388,6 +400,15 @@ export const App: React.FC = () => {
             actor={actor}
             personas={personas}
             onRefreshParent={() => loadSessionAndOverview(auth)}
+          />
+        )}
+
+        {activeTab === 'ecosystem' && (
+          <EcosystemGovernanceTab
+            auth={auth}
+            actor={actor}
+            canEditGovernance={canEditGovernance}
+            onRefreshOverview={() => loadSessionAndOverview(auth)}
           />
         )}
 

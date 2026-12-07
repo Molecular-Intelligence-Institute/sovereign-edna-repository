@@ -237,3 +237,117 @@ FAIRe natively supplies only `informationWithheld` and `dataGeneralization`. To 
        }
      }
      ```
+
+---
+
+## 6. Adams et al. (2026) Sovereign Ecosystem Policy Extensions
+
+To close the governance and eDNA-privacy gaps identified in Adams, Roberts & Wilcox (2026) — see [GAP_ANALYSIS_ADAMS_2026.md](GAP_ANALYSIS_ADAMS_2026.md) — `community_policies.policy_json` supports four additional declarative rule blocks. Consistent with the repository's pure-data design, all four blocks are stored as versioned JSON in PostgreSQL and evaluated at runtime without code redeployment.
+
+### 6.1 Extended JSON Schema Blocks
+
+```json
+{
+  "certification_rules": {
+    "type": "object",
+    "required": [
+      "require_researcher_certification",
+      "required_competency_count",
+      "allow_pan_tribal_decertification"
+    ],
+    "properties": {
+      "require_researcher_certification": { "type": "boolean" },
+      "required_competency_count": { "type": "integer", "minimum": 0, "maximum": 6 },
+      "allow_pan_tribal_decertification": { "type": "boolean" }
+    }
+  },
+  "reconsent_rules": {
+    "type": "object",
+    "required": [
+      "require_reconsent_on_new_question",
+      "require_reconfirmation_on_personnel_turnover",
+      "block_workspace_while_pending"
+    ],
+    "properties": {
+      "require_reconsent_on_new_question": { "type": "boolean" },
+      "require_reconfirmation_on_personnel_turnover": { "type": "boolean" },
+      "block_workspace_while_pending": { "type": "boolean" }
+    }
+  },
+  "federated_governance_rules": {
+    "type": "object",
+    "required": [
+      "require_all_territory_coconsents",
+      "allow_interim_placeholder_governance",
+      "pan_tribal_oversight_body_code"
+    ],
+    "properties": {
+      "require_all_territory_coconsents": { "type": "boolean" },
+      "allow_interim_placeholder_governance": { "type": "boolean" },
+      "pan_tribal_oversight_body_code": { "type": "string" }
+    }
+  },
+  "privacy_guard_rules": {
+    "type": "object",
+    "required": [
+      "block_human_dna_export",
+      "redact_population_level_haplotypes",
+      "human_dna_withheld_statement",
+      "haplotype_withheld_statement"
+    ],
+    "properties": {
+      "block_human_dna_export": { "type": "boolean" },
+      "redact_population_level_haplotypes": { "type": "boolean" },
+      "human_dna_withheld_statement": { "type": "string" },
+      "haplotype_withheld_statement": { "type": "string" }
+    }
+  }
+}
+```
+
+### 6.2 Default Configuration Example
+
+```json
+{
+  "certification_rules": {
+    "require_researcher_certification": true,
+    "required_competency_count": 6,
+    "allow_pan_tribal_decertification": true
+  },
+  "reconsent_rules": {
+    "require_reconsent_on_new_question": true,
+    "require_reconfirmation_on_personnel_turnover": true,
+    "block_workspace_while_pending": true
+  },
+  "federated_governance_rules": {
+    "require_all_territory_coconsents": true,
+    "allow_interim_placeholder_governance": true,
+    "pan_tribal_oversight_body_code": "pan_tribal_ropu"
+  },
+  "privacy_guard_rules": {
+    "block_human_dna_export": true,
+    "redact_population_level_haplotypes": true,
+    "human_dna_withheld_statement": "Human-origin DNA reads quarantined and withheld under community data sovereignty policy.",
+    "haplotype_withheld_statement": "Intra-specific population-level haplotype sequences redacted to prevent unauthorized local genetic variation disclosure."
+  }
+}
+```
+
+### 6.3 Field Reference & Enforcement Points
+
+| Policy Block | Field | Type | Purpose & Runtime Enforcement |
+| :--- | :--- | :--- | :--- |
+| `certification_rules` | `require_researcher_certification` | `boolean` | When `true`, external researchers must hold an active, non-revoked cultural competency certification before Gate 2 approval or secured workspace reads succeed. |
+| `certification_rules` | `required_competency_count` | `integer` | Minimum number of Box 1 competency domains (0–6) a researcher, project, or institution must satisfy for valid certification. |
+| `certification_rules` | `allow_pan_tribal_decertification` | `boolean` | When `true`, both the local governing *hapori* and the designated pan-tribal *rōpū* oversight body can de-certify an actor and immediately suspend workspace/reference access. |
+| `reconsent_rules` | `require_reconsent_on_new_question` | `boolean` | Requires explicit *hapori* re-consent whenever an approved project proposes a secondary research question or new data-mining purpose. |
+| `reconsent_rules` | `require_reconfirmation_on_personnel_turnover` | `boolean` | Requires relationship/permission re-confirmation when mandated community stewards or approved project personnel change. |
+| `reconsent_rules` | `block_workspace_while_pending` | `boolean` | When `true`, active secured workspace queries are denied (`403`) until all pending re-consent or personnel-turnover re-confirmations are approved. |
+| `federated_governance_rules` | `require_all_territory_coconsents` | `boolean` | When `true`, multi-*rohe* or overlapping-territory datasets require explicit co-consent from **every** governing territory before research workspace access or export is permitted. |
+| `federated_governance_rules` | `allow_interim_placeholder_governance` | `boolean` | Permits an overarching pan-tribal body to act as interim placeholder steward when a local *hapori* lacks *kaitiaki* capacity, pending handback to *mana whenua*. |
+| `federated_governance_rules` | `pan_tribal_oversight_body_code` | `string` | Governance body code (e.g., `pan_tribal_ropu`) authorized to exercise tier-2 oversight, interim stewardship, and pan-tribal de-certification. |
+| `privacy_guard_rules` | `block_human_dna_export` | `boolean` | Quarantines incidental human-origin eDNA reads (*Homo sapiens* / *tāngata Māori* privacy guard) and excludes them from workspace views and Gate 3 / DwC-A exports. |
+| `privacy_guard_rules` | `redact_population_level_haplotypes` | `boolean` | Suppresses intra-specific haplotype sequence resolution in workspace summaries and external exports to prevent unconsented population-genetics inference. |
+| `privacy_guard_rules` | `human_dna_withheld_statement` | `string` | Standard provenance notice populated into `informationWithheld` / audit metadata when human DNA reads are quarantined. |
+| `privacy_guard_rules` | `haplotype_withheld_statement` | `string` | Standard provenance notice populated into `informationWithheld` / audit metadata when population-level haplotype data are redacted. |
+
