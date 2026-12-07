@@ -97,13 +97,31 @@ def build_darwin_core_archive(
     cs_rules = doc.get("culturally_sensitive_rules", {})
     exclude_cs = bool(cs_rules.get("exclude_from_obis_gbif", True))
 
+    privacy_rules = doc.get("privacy_guard_rules", {})
+    block_human_dna = bool(privacy_rules.get("block_human_dna_export", True))
+    redact_haplotypes = bool(privacy_rules.get("redact_population_level_haplotypes", True))
+    haplotype_withheld_stmt = str(
+        privacy_rules.get(
+            "haplotype_withheld_statement",
+            "Population-level haplotype sequence redacted externally to prevent local genetic variation disclosure.",
+        )
+    )
+
     sample_by_id = {s.id: s for s in samples}
     excluded_sensitive_count = 0
+    excluded_human_dna_count = 0
+    redacted_haplotype_count = 0
     eligible_pairs: list[tuple[Sample, Detection, dict[str, Any]]] = []
 
     for det in detections:
         samp = sample_by_id.get(det.sample_id)
         if samp is None:
+            continue
+        if block_human_dna and (
+            getattr(det, "human_dna_detected", False)
+            or (det.scientific_name or "").strip().lower() == "homo sapiens"
+        ):
+            excluded_human_dna_count += 1
             continue
         effective_samp_tier = samp.consent_tier_override or dataset_tier
         samp_tier_rule = doc.get("tiers", {}).get(effective_samp_tier, {})
@@ -172,15 +190,22 @@ def build_darwin_core_archive(
                     "event_date": c_date,
                     "total_reads": 0,
                     "sample_count": 0,
+                    "has_sensitive_haplotype": False,
                 }
             grouped[group_key]["total_reads"] += det.read_count
             grouped[group_key]["sample_count"] += 1
+            if redact_haplotypes and getattr(det, "population_genetics_sensitive", False):
+                grouped[group_key]["has_sensitive_haplotype"] = True
+                redacted_haplotype_count += 1
 
         for grp in grouped.values():
             samp = grp["samp"]
             det = grp["det"]
             spatial = grp["spatial"]
             occ_id = grp["occ_id"]
+            info_withheld = spatial["informationWithheld"]
+            if grp["has_sensitive_haplotype"] and haplotype_withheld_stmt not in info_withheld:
+                info_withheld = f"{info_withheld} {haplotype_withheld_stmt}".strip()
             gen_msg = (
                 f"Aggregated across {grp['sample_count']} sample(s) to taxon occurrence; individual sample IDs and raw ASV sequences stripped. "
                 + (spatial["dataGeneralizations"] or "")
@@ -217,7 +242,7 @@ def build_darwin_core_archive(
                     "rightsHolder": community.name,
                     "institutionCode": community.slug.upper(),
                     "ownerInstitutionCode": community.name,
-                    "informationWithheld": spatial["informationWithheld"],
+                    "informationWithheld": info_withheld,
                     "dataGeneralizations": gen_msg,
                     "dynamicProperties": dynamic_props_str,
                 }
@@ -255,6 +280,13 @@ def build_darwin_core_archive(
             if samp.culturally_sensitive and cs_rules.get("redact_asv_sequence_externally", True):
                 seq_out = ""
 
+            info_withheld = spatial["informationWithheld"]
+            if redact_haplotypes and getattr(det, "population_genetics_sensitive", False):
+                seq_out = ""
+                redacted_haplotype_count += 1
+                if haplotype_withheld_stmt not in info_withheld:
+                    info_withheld = f"{info_withheld} {haplotype_withheld_stmt}".strip()
+
             occurrence_rows.append(
                 {
                     "occurrenceID": occ_id,
@@ -287,7 +319,7 @@ def build_darwin_core_archive(
                     "rightsHolder": community.name,
                     "institutionCode": community.slug.upper(),
                     "ownerInstitutionCode": community.name,
-                    "informationWithheld": spatial["informationWithheld"],
+                    "informationWithheld": info_withheld,
                     "dataGeneralizations": spatial["dataGeneralizations"],
                     "dynamicProperties": dynamic_props_str,
                 }
@@ -336,6 +368,8 @@ def build_darwin_core_archive(
         "payload_sha256": payload_sha256,
         "exported_record_count": len(occurrence_rows),
         "excluded_sensitive_count": excluded_sensitive_count,
+        "excluded_human_dna_count": excluded_human_dna_count,
+        "redacted_haplotype_count": redacted_haplotype_count,
         "exported_occurrence_ids": [r["occurrenceID"] for r in occurrence_rows],
         "applied_tier": dataset_tier,
         "applied_precision": summary_precision,

@@ -103,3 +103,59 @@ class Gate3ProductRequestCreate(BaseModel):
 class RevocationPayload(BaseModel):
     reason: str = Field(..., min_length=5)
     new_consent_tier: str | None = "closed"
+
+
+class CulturalCertificationCreate(BaseModel):
+    community_id: str
+    subject_type: str = "researcher"  # "researcher" | "data_generator" | "institution" | "project"
+    subject_id: str = Field(..., min_length=2)
+    subject_name: str = Field(..., min_length=2)
+    organization: str = ""
+    issuing_body: str = "Pan-Tribal eDNA Oversight Rōpū"
+    competencies_verified: list[str] = Field(default_factory=list)
+    status: str = "active"
+    expires_in_days: int | None = 365
+
+
+class DecertifyPayload(BaseModel):
+    reason: str = Field(..., min_length=5)
+
+
+class ReconsentEventCreate(BaseModel):
+    community_id: str
+    workspace_id: str | None = None
+    request_id: str | None = None
+    dataset_id: str | None = None
+    trigger_type: str  # "new_research_question" | "steward_turnover" | "researcher_turnover" | "agreement_renewal"
+    summary: str = Field(..., min_length=5)
+
+
+class ReconsentDecisionPayload(BaseModel):
+    decision: str  # "approved" | "denied"
+    notes: str = Field(..., min_length=3)
+
+
+class TerritoryCoConsentCreate(BaseModel):
+    community_id: str
+    dataset_id: str
+    territory_name: str = Field(..., min_length=3)
+    authority_name: str = Field(..., min_length=3)
+    status: str = "pending"
+    is_interim_delegation: bool = False
+    notes: str = ""
+
+
+class TerritoryCoConsentDecisionPayload(BaseModel):
+    status: str  # "approved" | "denied"
+    is_interim_delegation: bool = False
+    notes: str = Field(..., min_length=3)
+
+
+class InterimGovernanceUpdatePayload(BaseModel):
+    interim_governance_active: bool
+    interim_governance_body_code: str | None = "PAN_TRIBAL_ROPU"
+    reason: str = Field(..., min_length=3)
+
+
+class ReferenceLibraryRevokePayload(BaseModel):
+    reason: str = Field(..., min_length=5)

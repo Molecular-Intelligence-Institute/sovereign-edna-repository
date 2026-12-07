@@ -1,10 +1,21 @@
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Agreement, Community, CommunityPolicy, Dataset, ResearchProductRequest, Sample, SecuredWorkspace
+from app.models import (
+    Agreement,
+    Community,
+    CommunityPolicy,
+    CulturalCertification,
+    Dataset,
+    ReferenceLibrary,
+    ResearchProductRequest,
+    Sample,
+    SecuredWorkspace,
+)
 from app.schemas import ActorContext
 
 
@@ -138,6 +149,27 @@ SEED_DEFAULT_POLICY_JSON: dict[str, Any] = {
         "embed_local_contexts_in_eml_and_dynamic_properties": True,
         "require_indigenous_metadata_bundle": True,
     },
+    "certification_rules": {
+        "require_researcher_certification": True,
+        "required_competency_count": 6,
+        "allow_pan_tribal_decertification": True,
+    },
+    "reconsent_rules": {
+        "require_reconsent_on_new_question": True,
+        "require_reconfirmation_on_personnel_turnover": True,
+        "block_workspace_while_pending": True,
+    },
+    "federated_governance_rules": {
+        "require_all_territory_coconsents": True,
+        "allow_interim_placeholder_governance": True,
+        "pan_tribal_oversight_body_code": "PAN_TRIBAL_ROPU",
+    },
+    "privacy_guard_rules": {
+        "block_human_dna_export": True,
+        "redact_population_level_haplotypes": True,
+        "human_dna_withheld_statement": "Human DNA sequences automatically quarantined and excluded per Indigenous data sovereignty policy.",
+        "haplotype_withheld_statement": "Population-level haplotype sequence redacted externally to prevent local genetic variation disclosure.",
+    },
 }
 
 
@@ -268,6 +300,44 @@ def evaluate_catalogue_visibility(
     )
 
 
+def _evaluate_certification_requirement(
+    certification: CulturalCertification | None,
+    doc: dict[str, Any],
+) -> tuple[bool, str]:
+    cert_rules = doc.get("certification_rules", {})
+    if not cert_rules.get("require_researcher_certification", True):
+        return True, ""
+    required_count = int(cert_rules.get("required_competency_count", 6))
+    if certification is None:
+        return (
+            False,
+            "Denied (Cultural Competency Certification): researcher holds no active cultural competency certification.",
+        )
+    if certification.status != "active":
+        return (
+            False,
+            f"Denied (Cultural Competency Certification): certification status is '{certification.status}'.",
+        )
+    if certification.expires_at is not None:
+        expires = (
+            certification.expires_at
+            if certification.expires_at.tzinfo is not None
+            else certification.expires_at.replace(tzinfo=timezone.utc)
+        )
+        if expires < datetime.now(timezone.utc):
+            return (
+                False,
+                "Denied (Cultural Competency Certification): cultural competency certification has expired.",
+            )
+    verified_count = len(certification.competencies_verified or [])
+    if verified_count < required_count:
+        return (
+            False,
+            f"Denied (Cultural Competency Certification): only {verified_count}/{required_count} required cultural competencies verified.",
+        )
+    return True, ""
+
+
 def evaluate_dataset_read(
     *,
     actor: ActorContext | None,
@@ -277,6 +347,10 @@ def evaluate_dataset_read(
     workspace: SecuredWorkspace | None = None,
     agreement: Agreement | None = None,
     attempt_raw_download: bool = False,
+    certification: CulturalCertification | None = None,
+    enforce_certification: bool = False,
+    has_pending_reconsent: bool = False,
+    unapproved_territory_names: list[str] | None = None,
 ) -> PolicyDecision:
     if policy is None:
         return PolicyDecision(False, "Denied by default: no active community policy.", "none")
@@ -374,6 +448,35 @@ def evaluate_dataset_read(
             dataset.default_consent_tier,
         )
 
+    if enforce_certification or certification is not None:
+        cert_ok, cert_reason = _evaluate_certification_requirement(certification, doc)
+        if not cert_ok:
+            return PolicyDecision(
+                False,
+                cert_reason,
+                version_tag,
+                dataset.default_consent_tier,
+            )
+
+    reconsent_rules = doc.get("reconsent_rules", {})
+    if has_pending_reconsent and reconsent_rules.get("block_workspace_while_pending", True):
+        return PolicyDecision(
+            False,
+            "Denied (Explicit Re-Consent Required): workspace access is paused pending community re-consent for secondary use or personnel turnover.",
+            version_tag,
+            dataset.default_consent_tier,
+        )
+
+    fed_rules = doc.get("federated_governance_rules", {})
+    if unapproved_territory_names and fed_rules.get("require_all_territory_coconsents", True):
+        missing_str = ", ".join(unapproved_territory_names)
+        return PolicyDecision(
+            False,
+            f"Denied (Multi-Territory Co-Consent): dataset spans overlapping territories awaiting co-consent approval from: {missing_str}.",
+            version_tag,
+            dataset.default_consent_tier,
+        )
+
     ws_precision = tier_rule.get("location_precision_workspace", "10km_grid")
     return PolicyDecision(
         True,
@@ -382,6 +485,87 @@ def evaluate_dataset_read(
         effective_tier=dataset.default_consent_tier,
         view_form=tier_rule.get("workspace_view_form", "aggregated_summary_only"),
         location_precision=ws_precision,
+        raw_download_allowed=False,
+    )
+
+
+def evaluate_reference_library_access(
+    *,
+    actor: ActorContext | None,
+    community: Community,
+    library: ReferenceLibrary,
+    policy: CommunityPolicy | None,
+    workspace: SecuredWorkspace | None = None,
+    certification: CulturalCertification | None = None,
+) -> PolicyDecision:
+    if policy is None:
+        return PolicyDecision(False, "Denied by default: no active community policy.", "none")
+    version_tag = f"v{policy.version}"
+    doc = policy.policy_json
+
+    if actor is None:
+        return PolicyDecision(
+            False,
+            "Denied by default: authentication required for governed reference libraries.",
+            version_tag,
+            library.consent_tier,
+        )
+
+    if is_community_member(actor, community.id):
+        return PolicyDecision(
+            True,
+            "Authorized governing community member access to sovereign reference library.",
+            version_tag,
+            effective_tier=library.consent_tier,
+            view_form="community_full_reference_library",
+            location_precision="exact",
+            raw_download_allowed=is_community_steward_or_leader(actor, community.id),
+        )
+
+    if library.status != "active":
+        return PolicyDecision(
+            False,
+            f"Denied: governed reference library '{library.name}' status is '{library.status}'.",
+            version_tag,
+            library.consent_tier,
+        )
+
+    if (
+        workspace is None
+        or workspace.status != "active"
+        or workspace.id not in (library.approved_workspace_ids or [])
+    ):
+        return PolicyDecision(
+            False,
+            f"Denied: external access to governed reference library '{library.name}' requires an active Secured Workspace explicitly authorized for this library.",
+            version_tag,
+            library.consent_tier,
+        )
+
+    if actor.user_id not in (workspace.approved_user_ids or []):
+        return PolicyDecision(
+            False,
+            f"Denied (Per-Person Workspace Control): user '{actor.username}' is not on the approved person list for workspace '{workspace.workspace_name}'.",
+            version_tag,
+            library.consent_tier,
+        )
+
+    cert_ok, cert_reason = _evaluate_certification_requirement(certification, doc)
+    if not cert_ok:
+        return PolicyDecision(
+            False,
+            cert_reason,
+            version_tag,
+            library.consent_tier,
+        )
+
+    return PolicyDecision(
+        True,
+        f"Permitted walled-garden access to reference library '{library.name}' inside active workspace '{workspace.workspace_name}' (download disabled).",
+        version_tag,
+        effective_tier=library.consent_tier,
+        view_form="walled_garden_reference_matching",
+        location_precision="withheld",
         raw_download_allowed=False,
     )
 

@@ -2,7 +2,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 import json
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.auth import require_actor
@@ -11,14 +11,17 @@ from app.database import get_db
 from app.models import (
     Agreement,
     Community,
+    CulturalCertification,
     Dataset,
     Detection,
     GateReviewRecord,
     PublishedRelease,
+    ReconsentEvent,
     ResearchProductRequest,
     ResearchRequest,
     Sample,
     SecuredWorkspace,
+    TerritoryCoConsent,
 )
 from app.schemas import (
     ActorContext,
@@ -550,11 +553,45 @@ def run_secured_workspace_analysis(
     pol = get_active_policy(db, comm.id)
     agr = db.get(Agreement, ws.agreement_id)
 
+    actor_cert = db.scalar(
+        select(CulturalCertification)
+        .where(
+            CulturalCertification.community_id == comm.id,
+            CulturalCertification.subject_id == actor.user_id,
+        )
+        .order_by(CulturalCertification.issued_at.desc())
+        .limit(1)
+    )
+
     dataset_views = []
     for did in ws.dataset_ids or []:
         ds = db.get(Dataset, did)
         if ds is None:
             continue
+
+        pending_reconsent = db.scalar(
+            select(ReconsentEvent)
+            .where(
+                ReconsentEvent.community_id == comm.id,
+                ReconsentEvent.status == "pending_reconsent",
+                or_(
+                    ReconsentEvent.workspace_id == ws.id,
+                    ReconsentEvent.request_id == ws.request_id,
+                    ReconsentEvent.dataset_id == ds.id,
+                ),
+            )
+            .limit(1)
+        )
+        unapproved_tcs = list(
+            db.scalars(
+                select(TerritoryCoConsent).where(
+                    TerritoryCoConsent.dataset_id == ds.id,
+                    TerritoryCoConsent.status != "approved",
+                )
+            ).all()
+        )
+        unapproved_territory_names = [tc.territory_name for tc in unapproved_tcs]
+
         decision = evaluate_dataset_read(
             actor=actor,
             community=comm,
@@ -563,6 +600,10 @@ def run_secured_workspace_analysis(
             workspace=ws,
             agreement=agr,
             attempt_raw_download=False,
+            certification=actor_cert,
+            enforce_certification=True,
+            has_pending_reconsent=pending_reconsent is not None,
+            unapproved_territory_names=unapproved_territory_names,
         )
         if not decision.allowed:
             append_ledger_entry(
@@ -592,6 +633,8 @@ def run_secured_workspace_analysis(
         habitat_matrix: dict[str, set[str]] = defaultdict(set)
         for det in detections:
             if det.sample_id not in permitted_samples:
+                continue
+            if det.human_dna_detected or (det.scientific_name or "").strip().lower() == "homo sapiens":
                 continue
             s = sample_map[det.sample_id]
             taxa_reads[det.scientific_name]["reads"] += det.read_count
@@ -805,6 +848,8 @@ def create_gate3_product_request(
             "applied_precision": candidate["applied_precision"],
             "exported_record_count": candidate["exported_record_count"],
             "excluded_sensitive_count": candidate["excluded_sensitive_count"],
+            "excluded_human_dna_count": candidate["excluded_human_dna_count"],
+            "redacted_haplotype_count": candidate["redacted_haplotype_count"],
             "candidate_sha256": candidate["payload_sha256"],
             "occurrence_sample_rows": candidate["occurrence_preview"][:2],
         }
@@ -955,6 +1000,8 @@ def review_gate3_product_request(
                     "payload_sha256": dwca["payload_sha256"],
                     "exported_record_count": dwca["exported_record_count"],
                     "excluded_sensitive_count": dwca["excluded_sensitive_count"],
+                    "excluded_human_dna_count": dwca["excluded_human_dna_count"],
+                    "redacted_haplotype_count": dwca["redacted_haplotype_count"],
                     "applied_precision": dwca["applied_precision"],
                 },
                 policy_version_id=f"v{pol.version}",

@@ -36,6 +36,13 @@ class Community(Base):
     local_contexts_hub_url: Mapped[str] = mapped_column(String(300), default="")
     indigenous_authority_statement: Mapped[str] = mapped_column(Text, default="")
     custodian_contact: Mapped[str] = mapped_column(String(200), default="")
+
+    # Adams et al. (2026) Two-Tier Federated & Interim Placeholder Governance
+    governance_tier: Mapped[str] = mapped_column(String(40), default="local_hapori")
+    interim_governance_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    interim_governance_body_code: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
+    overlapping_territory_community_ids: Mapped[list] = mapped_column(JSON, default=list)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -194,6 +201,8 @@ class Detection(Base):
     pcr_primer_forward: Mapped[str] = mapped_column(String(120), default="")
     pcr_primer_reverse: Mapped[str] = mapped_column(String(120), default="")
     culturally_significant_species: Mapped[bool] = mapped_column(Boolean, default=False)
+    human_dna_detected: Mapped[bool] = mapped_column(Boolean, default=False)
+    population_genetics_sensitive: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class ResearchRequest(Base):
@@ -372,3 +381,95 @@ class LedgerEntry(Base):
     entry_hash: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     signature: Mapped[str] = mapped_column(String(200))
     public_key_pem: Mapped[str] = mapped_column(Text)
+
+
+class CulturalCertification(Base):
+    __tablename__ = "cultural_certifications"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    community_id: Mapped[str] = mapped_column(String(64), ForeignKey("communities.id"), index=True)
+    # "researcher" | "data_generator" | "institution" | "project"
+    subject_type: Mapped[str] = mapped_column(String(40), default="researcher")
+    subject_id: Mapped[str] = mapped_column(String(120), index=True)
+    subject_name: Mapped[str] = mapped_column(String(200))
+    organization: Mapped[str] = mapped_column(String(200), default="")
+    issuing_body: Mapped[str] = mapped_column(String(200), default="Pan-Tribal eDNA Oversight Rōpū")
+    competencies_verified: Mapped[list] = mapped_column(JSON, default=list)
+    # "active" | "suspended" | "decertified" | "expired"
+    status: Mapped[str] = mapped_column(String(40), default="active", index=True)
+    revocation_reason: Mapped[str] = mapped_column(Text, default="")
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReconsentEvent(Base):
+    __tablename__ = "reconsent_events"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    community_id: Mapped[str] = mapped_column(String(64), ForeignKey("communities.id"), index=True)
+    workspace_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("secured_workspaces.id"), nullable=True, index=True
+    )
+    request_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("research_requests.id"), nullable=True, index=True
+    )
+    dataset_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("datasets.id"), nullable=True, index=True
+    )
+    # "new_research_question" | "steward_turnover" | "researcher_turnover" | "agreement_renewal"
+    trigger_type: Mapped[str] = mapped_column(String(60))
+    # "pending_reconsent" | "approved" | "denied"
+    status: Mapped[str] = mapped_column(String(40), default="pending_reconsent", index=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    triggered_by_user_id: Mapped[str] = mapped_column(String(80))
+    triggered_by_name: Mapped[str] = mapped_column(String(200))
+    decided_by_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    decision_notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TerritoryCoConsent(Base):
+    __tablename__ = "territory_coconsents"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    community_id: Mapped[str] = mapped_column(String(64), ForeignKey("communities.id"), index=True)
+    dataset_id: Mapped[str] = mapped_column(String(64), ForeignKey("datasets.id"), index=True)
+    territory_name: Mapped[str] = mapped_column(String(200))
+    authority_name: Mapped[str] = mapped_column(String(200))
+    # "pending" | "approved" | "denied"
+    status: Mapped[str] = mapped_column(String(40), default="pending", index=True)
+    is_interim_delegation: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    decided_by_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReferenceLibrary(Base):
+    __tablename__ = "reference_libraries"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    community_id: Mapped[str] = mapped_column(String(64), ForeignKey("communities.id"), index=True)
+    name: Mapped[str] = mapped_column(String(240))
+    description: Mapped[str] = mapped_column(Text, default="")
+    consent_tier: Mapped[str] = mapped_column(String(40), default="request")
+    # "active" | "revoked"
+    status: Mapped[str] = mapped_column(String(40), default="active", index=True)
+    approved_workspace_ids: Mapped[list] = mapped_column(JSON, default=list)
+    tk_bc_labels: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ReferenceSequence(Base):
+    __tablename__ = "reference_sequences"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    library_id: Mapped[str] = mapped_column(String(64), ForeignKey("reference_libraries.id"), index=True)
+    accession_code: Mapped[str] = mapped_column(String(100), index=True)
+    scientific_name: Mapped[str] = mapped_column(String(200))
+    vernacular_name: Mapped[str] = mapped_column(String(200), default="")
+    target_gene: Mapped[str] = mapped_column(String(80))
+    dna_sequence: Mapped[str] = mapped_column(Text)
+    taonga_species: Mapped[bool] = mapped_column(Boolean, default=False)
+    provenance_territory: Mapped[str] = mapped_column(String(200), default="")

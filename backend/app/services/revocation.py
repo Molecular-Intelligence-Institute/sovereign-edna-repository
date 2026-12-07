@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     Agreement,
     Community,
+    CulturalCertification,
     Dataset,
     PublishedRelease,
     ResearchProductRequest,
@@ -220,5 +221,96 @@ def revoke_research_request_and_workspace(
         "request_id": research_request.id,
         "status": research_request.status,
         "workspace_status": ws.status if ws else None,
+        "ledger_entry_hash": entry.entry_hash,
+    }
+
+
+def decertify_actor_and_revoke_access(
+    db: Session,
+    *,
+    community: Community,
+    certification: CulturalCertification,
+    actor_id: str,
+    actor_name: str,
+    actor_role: str,
+    reason: str,
+) -> dict[str, Any]:
+    """
+    Marks a CulturalCertification as 'decertified', immediately strips subject_id from
+    approved_user_ids on all active SecuredWorkspace and executed Agreement rows
+    (revoking any workspace/agreement whose approved_user_ids becomes empty), and appends
+    ACTOR_DECERTIFIED_AND_ACCESS_REVOKED to the Ed25519 signed ledger.
+    """
+    policy = get_active_policy(db, community.id)
+    pol_ver = f"v{policy.version}" if policy else "v0"
+    pan_tribal = True
+    if policy and isinstance(policy.policy_json, dict):
+        pan_tribal = bool(
+            policy.policy_json.get("certification_rules", {}).get("allow_pan_tribal_decertification", True)
+        )
+
+    certification.status = "decertified"
+    certification.revocation_reason = reason
+
+    ws_stmt = select(SecuredWorkspace).where(SecuredWorkspace.status == "active")
+    if not pan_tribal:
+        ws_stmt = ws_stmt.where(SecuredWorkspace.community_id == community.id)
+    active_workspaces = list(db.scalars(ws_stmt).all())
+
+    affected_workspace_ids: list[str] = []
+    revoked_workspace_ids: list[str] = []
+    for ws in active_workspaces:
+        current_users = list(ws.approved_user_ids or [])
+        if certification.subject_id in current_users:
+            remaining = [uid for uid in current_users if uid != certification.subject_id]
+            ws.approved_user_ids = remaining
+            affected_workspace_ids.append(ws.id)
+            if not remaining:
+                ws.status = "revoked"
+                revoked_workspace_ids.append(ws.id)
+
+    agr_stmt = select(Agreement).where(Agreement.status == "executed")
+    if not pan_tribal:
+        agr_stmt = agr_stmt.where(Agreement.community_id == community.id)
+    active_agreements = list(db.scalars(agr_stmt).all())
+
+    affected_agreement_ids: list[str] = []
+    for agr in active_agreements:
+        current_users = list(agr.approved_user_ids or [])
+        if certification.subject_id in current_users:
+            remaining = [uid for uid in current_users if uid != certification.subject_id]
+            agr.approved_user_ids = remaining
+            affected_agreement_ids.append(agr.id)
+            if not remaining and agr.agreement_type == "data_transfer_ownership_and_use":
+                agr.status = "revoked"
+
+    entry = append_ledger_entry(
+        db,
+        community_id=community.id,
+        actor_id=actor_id,
+        actor_name=actor_name,
+        actor_role=actor_role,
+        action_type="ACTOR_DECERTIFIED_AND_ACCESS_REVOKED",
+        target_objects={
+            "certification_id": certification.id,
+            "subject_id": certification.subject_id,
+            "subject_name": certification.subject_name,
+            "subject_type": certification.subject_type,
+            "affected_workspace_ids": affected_workspace_ids,
+            "revoked_workspace_ids": revoked_workspace_ids,
+            "affected_agreement_ids": affected_agreement_ids,
+        },
+        policy_version_id=pol_ver,
+        rationale=reason,
+    )
+    db.flush()
+    return {
+        "certification_id": certification.id,
+        "subject_id": certification.subject_id,
+        "subject_name": certification.subject_name,
+        "status": certification.status,
+        "affected_workspace_ids": affected_workspace_ids,
+        "revoked_workspace_ids": revoked_workspace_ids,
+        "affected_agreement_ids": affected_agreement_ids,
         "ledger_entry_hash": entry.entry_hash,
     }

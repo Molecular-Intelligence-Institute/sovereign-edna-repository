@@ -7,15 +7,20 @@ from app.models import (
     Agreement,
     Community,
     CommunityPolicy,
+    CulturalCertification,
     Dataset,
     Detection,
     GateReviewRecord,
     GovernanceBody,
     PublishedRelease,
+    ReconsentEvent,
+    ReferenceLibrary,
+    ReferenceSequence,
     ResearchProductRequest,
     ResearchRequest,
     Sample,
     SecuredWorkspace,
+    TerritoryCoConsent,
     UserAccount,
 )
 from app.services.dwca_publisher import build_darwin_core_archive
@@ -125,6 +130,10 @@ def seed_if_empty(db: Session) -> bool:
             "sovereign property of the community under CARE and OCAP principles."
         ),
         custodian_contact="steward@tidelands-demo.example.org",
+        governance_tier="local_hapori",
+        interim_governance_active=False,
+        interim_governance_body_code=None,
+        overlapping_territory_community_ids=["comm-headwater-neighbor-fictional"],
     )
     db.add(comm)
     db.flush()
@@ -173,6 +182,16 @@ def seed_if_empty(db: Session) -> bool:
             has_voting_privilege=True,
             community_id=comm.id,
             description="Holds final, binding decision authority at Gate 2, Gate 3, policy rules, OBIS/GBIF initiation, and revocation.",
+        ),
+        GovernanceBody(
+            code="PAN_TRIBAL_ROPU",
+            name="Pan-Tribal eDNA Oversight Rōpū (Federated Tier 2)",
+            body_type="pan_tribal_oversight",
+            has_voting_privilege=True,
+            description=(
+                "Tier 2 federated Indigenous oversight body coordinating cultural competency certification, "
+                "pan-tribal decertification, and optional interim placeholder governance for communities building local capacity."
+            ),
         ),
     ]
     db.add_all(bodies)
@@ -669,7 +688,17 @@ def seed_if_empty(db: Session) -> bool:
         ds2_sample_map[s["samp_name"]] = samp_obj
     db.flush()
 
+    pop_gen_flagged = 0
     for d in ds2_detections_raw:
+        is_pop_gen = False
+        if (
+            pop_gen_flagged < 2
+            and d["samp_name"] != "EST-S14"
+            and not d["culturally_significant_species"]
+            and d["scientific_name"] == "Clupea pallasii"
+        ):
+            is_pop_gen = True
+            pop_gen_flagged += 1
         db.add(
             Detection(
                 sample_id=ds2_sample_map[d["samp_name"]].id,
@@ -689,8 +718,34 @@ def seed_if_empty(db: Session) -> bool:
                 pcr_primer_forward=ds2_proj["pcr_primer_forward"],
                 pcr_primer_reverse=ds2_proj["pcr_primer_reverse"],
                 culturally_significant_species=d["culturally_significant_species"],
+                population_genetics_sensitive=is_pop_gen,
             )
         )
+
+    # Seed 1 quarantined incidental Human DNA detection on EST-S01 (excluded automatically from DwC-A & external views)
+    db.add(
+        Detection(
+            sample_id=ds2_sample_map["EST-S01"].id,
+            dataset_id=ds2.id,
+            asv_id="ASV_HUMAN_Q01",
+            scientific_name="Homo sapiens",
+            vernacular_name="Human (Incidental By-Catch — Quarantined)",
+            class_name="Mammalia",
+            order_name="Primates",
+            family="Hominidae",
+            genus="Homo",
+            read_count=42,
+            confidence=0.999,
+            assay_name="Leray-XT-COI",
+            target_gene="COI",
+            dna_sequence="REDACTED_QUARANTINED_HUMAN_COI_READ_PLACEHOLDER",
+            pcr_primer_forward=ds2_proj["pcr_primer_forward"],
+            pcr_primer_reverse=ds2_proj["pcr_primer_reverse"],
+            culturally_significant_species=False,
+            human_dna_detected=True,
+            population_genetics_sensitive=False,
+        )
+    )
     db.flush()
 
     append_ledger_entry(
@@ -983,6 +1038,8 @@ def seed_if_empty(db: Session) -> bool:
             "applied_precision": dwca_bundle["applied_precision"],
             "exported_record_count": dwca_bundle["exported_record_count"],
             "excluded_sensitive_count": dwca_bundle["excluded_sensitive_count"],
+            "excluded_human_dna_count": dwca_bundle["excluded_human_dna_count"],
+            "redacted_haplotype_count": dwca_bundle["redacted_haplotype_count"],
         },
         status="approved",
         decided_at=datetime.now(timezone.utc),
@@ -1065,7 +1122,175 @@ def seed_if_empty(db: Session) -> bool:
     prod_req.release_id = rel.id
     db.flush()
 
-    # 11. Run initial encrypted SFTP backup sync (D4I Fig. 2 secondary backup server)
+    # 11. Seed Adams et al. (2026) Ecosystem Governance Entities:
+    #     - Cultural Competency Certifications (Box 1 6-competency model)
+    #     - Historical approved Re-Consent Event
+    #     - Multi-Territory Co-Consent records (all approved for seeded datasets)
+    #     - Governed Walled-Garden Reference Library + 4 Voucher Sequences (2 taonga)
+    box1_competencies = [
+        "Indigenous Data Sovereignty & CARE/OCAP Principles",
+        "Free, Prior, and Informed Consent (FPIC) & Dynamic Re-Consent",
+        "Local Contexts TK/BC Labels & Provenance Attribution",
+        "Culturally Sensitive Species & Sacred Site Protection",
+        "Reciprocity, Co-Production & Benefit-Sharing Protocols",
+        "Human DNA By-Catch & Population-Genetics Privacy Safeguards",
+    ]
+    db.add_all(
+        [
+            CulturalCertification(
+                id="cert-maya-001",
+                community_id=comm.id,
+                subject_type="researcher",
+                subject_id="usr-res-maya",
+                subject_name="Dr. Maya Lin (Group A — Approved Researcher)",
+                organization="Pacific Watershed Genomics Lab",
+                issuing_body="Pan-Tribal eDNA Oversight Rōpū",
+                competencies_verified=box1_competencies,
+                status="active",
+                expires_at=datetime.now(timezone.utc) + timedelta(days=365),
+            ),
+            CulturalCertification(
+                id="cert-samira-001",
+                community_id=comm.id,
+                subject_type="researcher",
+                subject_id="usr-res-samira",
+                subject_name="Dr. Samira Patel (Group B — Applicant)",
+                organization="Coastal Restoration Institute",
+                issuing_body="Pan-Tribal eDNA Oversight Rōpū",
+                competencies_verified=box1_competencies,
+                status="active",
+                expires_at=datetime.now(timezone.utc) + timedelta(days=365),
+            ),
+            CulturalCertification(
+                id="cert-evan-001",
+                community_id=comm.id,
+                subject_type="researcher",
+                subject_id="usr-res-evan",
+                subject_name="Dr. Evan Ross (Group A — Unapproved Colleague)",
+                organization="Pacific Watershed Genomics Lab",
+                issuing_body="Pan-Tribal eDNA Oversight Rōpū",
+                competencies_verified=box1_competencies[:2],
+                status="suspended",
+                revocation_reason="Pending completion of remaining 4 IndigiData cultural competency modules.",
+                expires_at=datetime.now(timezone.utc) + timedelta(days=180),
+            ),
+        ]
+    )
+
+    db.add(
+        ReconsentEvent(
+            id="reconsent-hist-001",
+            community_id=comm.id,
+            workspace_id=ws1.id,
+            request_id=req1.id,
+            dataset_id=ds1.id,
+            trigger_type="steward_turnover",
+            status="approved",
+            summary="Re-confirmed standing workspace authorization following annual Tidelands Data Steward handover.",
+            triggered_by_user_id="usr-steward-nadia",
+            triggered_by_name="Nadia Tahoma (Data Steward)",
+            decided_by_name="Nadia Tahoma (Data Steward)",
+            decision_notes="Reviewed Group A agreement and confirmed continuing alignment with watershed priorities.",
+            decided_at=datetime.now(timezone.utc),
+        )
+    )
+
+    db.add_all(
+        [
+            TerritoryCoConsent(
+                id="tc-fw-001",
+                community_id=comm.id,
+                dataset_id=ds1.id,
+                territory_name="Upper Cedar-Fall Shared Headwaters (Fictional Neighboring Basin)",
+                authority_name="Headwater Ridge Stewardship Council (Fictional Demo Authority)",
+                status="approved",
+                is_interim_delegation=False,
+                notes="Joint headwater co-consent recorded for 2026 salmonid and lamprey monitoring.",
+                decided_by_name="Nadia Tahoma (Data Steward)",
+                decided_at=datetime.now(timezone.utc),
+            ),
+            TerritoryCoConsent(
+                id="tc-est-001",
+                community_id=comm.id,
+                dataset_id=ds2.id,
+                territory_name="Tidelands Outer Estuary Shared Reach (Fictional Neighboring Stewardship)",
+                authority_name="Outer Sound Coastal Collective (Fictional Demo Authority)",
+                status="approved",
+                is_interim_delegation=False,
+                notes="Co-consent approved with 10 km spatial generalization and clam garden exclusion.",
+                decided_by_name="Nadia Tahoma (Data Steward)",
+                decided_at=datetime.now(timezone.utc),
+            ),
+        ]
+    )
+
+    ref_lib = ReferenceLibrary(
+        id="reflib-tidelands-001",
+        community_id=comm.id,
+        name="Tidelands Regional 12S/COI Voucher Reference Library",
+        description=(
+            "Sovereign walled-garden voucher reference database curated by Tidelands fisheries biologists "
+            "for in-workspace taxonomic assignment without exporting sequences to public repositories."
+        ),
+        consent_tier="request",
+        status="active",
+        approved_workspace_ids=[ws1.id],
+        tk_bc_labels=ds1_labels,
+    )
+    db.add(ref_lib)
+    db.flush()
+
+    db.add_all(
+        [
+            ReferenceSequence(
+                id="refseq-001",
+                library_id=ref_lib.id,
+                accession_code="TCSC-VOUCH-12S-001",
+                scientific_name="Oncorhynchus tshawytscha",
+                vernacular_name="Chinook salmon",
+                target_gene="12S rRNA",
+                dna_sequence="CTAGGGTTGGTAAATTTCGTGCCAGCCACCGCGGTTATACGAGAGGCCCAAGTTGAT",
+                taonga_species=True,
+                provenance_territory="Upper Cedar-Fall Watershed (Fictional)",
+            ),
+            ReferenceSequence(
+                id="refseq-002",
+                library_id=ref_lib.id,
+                accession_code="TCSC-VOUCH-12S-002",
+                scientific_name="Entosphenus tridentatus",
+                vernacular_name="Pacific lamprey",
+                target_gene="12S rRNA",
+                dna_sequence="CACGGGTTGGTAAATTTCGTGCCAGCCACCGCGGTTATACGAGAGGCCCTAGTTGAA",
+                taonga_species=True,
+                provenance_territory="Upper Cedar-Fall Watershed (Fictional)",
+            ),
+            ReferenceSequence(
+                id="refseq-003",
+                library_id=ref_lib.id,
+                accession_code="TCSC-VOUCH-12S-003",
+                scientific_name="Oncorhynchus mykiss",
+                vernacular_name="Steelhead / Rainbow trout",
+                target_gene="12S rRNA",
+                dna_sequence="CTAGGGTTGGTAAATTTCGTGCCAGCCACCGCGGTTATACGAGAGGCCCAAGCTGAT",
+                taonga_species=False,
+                provenance_territory="Cedar-Fall Creek Reach 2 (Fictional)",
+            ),
+            ReferenceSequence(
+                id="refseq-004",
+                library_id=ref_lib.id,
+                accession_code="TCSC-VOUCH-COI-004",
+                scientific_name="Clupea pallasii",
+                vernacular_name="Pacific herring",
+                target_gene="COI",
+                dna_sequence="CCTCAACCAACCACAAAGACATTGGCACCCTCTACCTTGTATTTGGTGCCTGAGCCG",
+                taonga_species=False,
+                provenance_territory="Tidelands Estuary & Saltmarsh (Fictional)",
+            ),
+        ]
+    )
+    db.flush()
+
+    # 12. Run initial encrypted SFTP backup sync (D4I Fig. 2 secondary backup server)
     bkp = sync_encrypted_community_backup(db, comm, store=store)
     append_ledger_entry(
         db,

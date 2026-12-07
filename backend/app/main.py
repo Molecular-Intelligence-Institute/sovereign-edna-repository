@@ -4,7 +4,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 import app.database as db_module
-from app.routers import catalogue_and_auth, governance_and_datasets, ledger_router, workflow_and_publishing
+from app.routers import (
+    catalogue_and_auth,
+    ecosystem_governance,
+    governance_and_datasets,
+    ledger_router,
+    workflow_and_publishing,
+)
 from app.seed import seed_if_empty
 
 
@@ -39,3 +45,4 @@ app.include_router(catalogue_and_auth.router)
 app.include_router(governance_and_datasets.router)
 app.include_router(workflow_and_publishing.router)
 app.include_router(ledger_router.router)
+app.include_router(ecosystem_governance.router)
