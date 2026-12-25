@@ -38,3 +38,23 @@
 - [GAP_ANALYSIS_ADAMS_2026.md](GAP_ANALYSIS_ADAMS_2026.md) — Detailed gap matrix comparing D4I TDR v0.1 to Adams, Roberts & Wilcox (2026) and live AoNZ infrastructure.
 - [POLICY_SCHEMA.md](POLICY_SCHEMA.md) — Full `community_policies.policy_json` schema including `certification_rules`, `reconsent_rules`, `federated_governance_rules`, `privacy_guard_rules`, and `benefit_sharing_rules`.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — D4I Fig. 2 & Fig. 3 architecture mapping.
+
+---
+
+## 4. References
+
+### Indigenous Data Sovereignty Frameworks
+1. **First Nations Information Governance Centre (FNIGC).** (2014). *Ownership, Control, Access and Possession (OCAP™): The Path to First Nations Information Governance*. Ottawa, ON: FNIGC. *(See also FNIGC, 2014, "Barriers and Levers for the Implementation of OCAP™", The International Indigenous Policy Journal.)*
+2. **Carroll, S. R., Garba, I., Figueroa-Rodríguez, O. L., Holbrook, J., Lovett, R., Materechera, S., Parsons, M., Raseroka, K., Rodriguez-Lonebear, D., Rowe, R., Sara, R., Walker, J. D., Anderson, J., & Hudson, M.** (2020). The CARE Principles for Indigenous Data Governance. *Data Science Journal*, 19(1), 43. <https://doi.org/10.5334/dsj-2020-043>
+3. **Te Mana Raraunga.** (2018). *Principles of Māori Data Sovereignty* (Brief #1, October 2018). Māori Data Sovereignty Network. [PDF (University of Otago Repository)](https://www.otago.ac.nz/__data/assets/pdf_file/0014/321044/tmr-maori-data-sovereignty-principles-october-2018-832194.pdf)
+
+### Genomic Data Sovereignty, Benefit-Sharing & Tribal Data Repositories
+4. **Fox, K.** (2020). The Illusion of Inclusion — The "All of Us" Research Program and Indigenous Peoples' DNA. *New England Journal of Medicine*, 383(5), 411–413. <https://doi.org/10.1056/NEJMp1915987>
+5. **Mackey, T. K., Calac, A. J., Chenna Keshava, B. S., Yracheta, J., Tsosie, K. S., & Fox, K.** (2022). Establishing a blockchain-enabled Indigenous data sovereignty framework for genomic data. *Cell*, 185(15), 2626–2631. <https://doi.org/10.1016/j.cell.2022.06.030>
+6. **Anderson, M. Z., Tsosie, K. S., et al.** (2025). A Tribal data repository to advance Indigenous health and sovereignty. *Nature Genetics*, 57(11), 2614–2619. <https://doi.org/10.1038/s41588-025-02382-0>
+7. **Mackey, T., Calac, A. J., McMann, T. J., Miyachi, K., Hurst, S., Fox, K., Dillabaugh, B., Dhein, K., Ducheneaux, G., & Yracheta, J.** (2026). Development of a Blockchain-Based Platform to Enable Indigenous Data Sovereignty and Shared Research Participation With Indigenous Communities: Technology Prototyping and Community Engagement Study. *Journal of Medical Internet Research (JMIR)* (published July 28, 2026). <https://doi.org/10.2196/90247>
+
+### Environmental DNA (eDNA) Governance in Aotearoa New Zealand
+8. **Adams, C. I. M., Roberts, M. R., & Wilcox, P. L.** (2026). An Indigenously-designed ecosystem for environmental DNA research and application in Aotearoa New Zealand. *Authorea preprint* (posted February 12, 2026; not yet peer-reviewed). <https://doi.org/10.22541/au.177091749.97336900/v1>
+   - Supporting Aotearoa NZ citations referenced in [GAP_ANALYSIS_ADAMS_2026.md](GAP_ANALYSIS_ADAMS_2026.md): Adams et al. (2022), Fantinato et al. (2022), Te Aika et al. (2023), Hansford & MacDonald (2024), Dhami et al. (2025), and Rye et al. (2025).
+
