@@ -170,6 +170,18 @@ SEED_DEFAULT_POLICY_JSON: dict[str, Any] = {
         "human_dna_withheld_statement": "Human DNA sequences automatically quarantined and excluded per Indigenous data sovereignty policy.",
         "haplotype_withheld_statement": "Population-level haplotype sequence redacted externally to prevent local genetic variation disclosure.",
     },
+    "benefit_sharing_rules": {
+        "commercial_use_allowed": False,
+        "bioprospecting_prohibited": True,
+        "dsi_obligations_enabled": True,
+        "required_tier": "non_monetary_capacity",
+        "require_disclosure_on_gate3": True,
+        "require_benefit_sharing_plan_on_gate2": True,
+        "non_commercial_withheld_statement": (
+            "Commercial bioprospecting, patenting, or monetization of Digital Sequence Information (DSI) "
+            "is prohibited under governing community benefit-sharing policy (TK Non-Commercial / CARE Principles)."
+        ),
+    },
 }
 
 
@@ -226,6 +238,19 @@ def validate_policy_document(policy_json: dict[str, Any]) -> list[str]:
         errors.append(
             "publishing_rules must keep require_community_initiation=true and require_gate3_approval=true."
         )
+    bs = policy_json.get("benefit_sharing_rules")
+    if bs is not None:
+        if not isinstance(bs, dict):
+            errors.append("'benefit_sharing_rules' must be an object.")
+        else:
+            valid_tiers = {"none", "non_monetary_capacity", "milestone_and_royalty"}
+            req_tier = bs.get("required_tier", "non_monetary_capacity")
+            if req_tier not in valid_tiers:
+                errors.append(
+                    f"benefit_sharing_rules.required_tier '{req_tier}' must be one of {sorted(valid_tiers)}."
+                )
+            if not isinstance(bs.get("commercial_use_allowed", False), bool):
+                errors.append("benefit_sharing_rules.commercial_use_allowed must be a boolean.")
     return errors
 
 
@@ -637,6 +662,62 @@ def evaluate_obis_gbif_publish(
         view_form=tier_rule.get("export_transform", {}).get("mode", "aggregated_taxon_occurrence"),
         location_precision=ext_precision,
         raw_download_allowed=False,
+    )
+
+
+def evaluate_benefit_sharing_gate(
+    *,
+    policy: CommunityPolicy | None,
+    gate: str,  # "GATE_2" | "GATE_3"
+    commercial_use_intended: bool = False,
+    dsi_sequence_derived: bool = False,
+    benefit_sharing_tier: str = "non_monetary_capacity",
+    commercialization_disclosure: str | None = None,
+    is_community_initiated: bool = False,
+) -> PolicyDecision:
+    if policy is None:
+        return PolicyDecision(False, "Denied by default: no active community policy.", "none")
+    version_tag = f"v{policy.version}"
+    bs = policy.policy_json.get("benefit_sharing_rules", {})
+
+    commercial_allowed = bool(bs.get("commercial_use_allowed", False))
+    bioprospecting_prohibited = bool(bs.get("bioprospecting_prohibited", True))
+    required_tier = bs.get("required_tier", "non_monetary_capacity")
+    require_disclosure_gate3 = bool(bs.get("require_disclosure_on_gate3", True))
+
+    valid_disclosures = {"non_commercial_only", "commercial_intent_disclosed"}
+    if gate == "GATE_3" and require_disclosure_gate3 and not is_community_initiated:
+        if not commercialization_disclosure or commercialization_disclosure not in valid_disclosures:
+            return PolicyDecision(
+                False,
+                "Denied (Benefit-Sharing Disclosure Required): Gate 3 product requests must declare commercialization_disclosure as 'non_commercial_only' or 'commercial_intent_disclosed'.",
+                version_tag,
+            )
+
+    declared_commercial = commercial_use_intended or (commercialization_disclosure == "commercial_intent_disclosed")
+    if declared_commercial and (not commercial_allowed or (dsi_sequence_derived and bioprospecting_prohibited)):
+        return PolicyDecision(
+            False,
+            bs.get(
+                "non_commercial_withheld_statement",
+                "Denied (Benefit-Sharing Policy): commercial or bioprospecting use of community data/DSI is prohibited.",
+            ),
+            version_tag,
+        )
+
+    tier_rank = {"none": 0, "non_monetary_capacity": 1, "milestone_and_royalty": 2}
+    if declared_commercial and required_tier == "milestone_and_royalty":
+        if tier_rank.get(benefit_sharing_tier, 0) < tier_rank["milestone_and_royalty"]:
+            return PolicyDecision(
+                False,
+                "Denied (Benefit-Sharing Tier): commercial use under current community policy requires 'milestone_and_royalty' benefit-sharing tier.",
+                version_tag,
+            )
+
+    return PolicyDecision(
+        True,
+        f"Benefit-sharing policy checks passed ({gate}, tier='{benefit_sharing_tier}').",
+        version_tag,
     )
 
 

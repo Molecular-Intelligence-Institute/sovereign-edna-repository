@@ -74,6 +74,9 @@ class Gate2DetailedSubmitPayload(BaseModel):
     requested_duration_days: int = Field(default=180, ge=1, le=1825)
     benefit_sharing_statement: str = Field(..., min_length=15)
     reciprocity_and_reporting_plan: str = Field(..., min_length=10)
+    commercial_use_intended: bool = False
+    dsi_sequence_derived: bool = False
+    benefit_sharing_tier: str = "non_monetary_capacity"
 
 
 class GateReviewPayload(BaseModel):
@@ -98,6 +101,10 @@ class Gate3ProductRequestCreate(BaseModel):
     product_type: str
     title: str = Field(..., min_length=4)
     product_overview: str = Field(..., min_length=10)
+    commercialization_disclosure: str | None = None
+    commercial_use_intended: bool = False
+    dsi_sequence_derived: bool = False
+    benefit_sharing_tier: str | None = None
 
 
 class RevocationPayload(BaseModel):
@@ -159,3 +166,21 @@ class InterimGovernanceUpdatePayload(BaseModel):
 
 class ReferenceLibraryRevokePayload(BaseModel):
     reason: str = Field(..., min_length=5)
+
+
+class BenefitSharingObligationCreate(BaseModel):
+    community_id: str
+    request_id: str | None = None
+    agreement_id: str | None = None
+    product_request_id: str | None = None
+    dataset_id: str | None = None
+    obligation_tier: str = "non_monetary_capacity"
+    commercial_use_declared: bool = False
+    dsi_derived: bool = True
+    description: str = Field(..., min_length=10)
+    monetary_terms_summary: str = ""
+
+
+class BenefitSharingStatusUpdatePayload(BaseModel):
+    fulfillment_status: str  # "pledged" | "in_progress" | "fulfilled" | "waived" | "breached"
+    fulfillment_evidence: str = Field(..., min_length=3)

@@ -289,6 +289,10 @@ class ResearchProductRequest(Base):
 
     # "pending_dauc" -> "pending_tribal_decision" -> "approved" | "denied" | "revoked"
     status: Mapped[str] = mapped_column(String(50), default="pending_dauc", index=True)
+    # Benefit-sharing & DSI commercialization disclosure (Fox, NEJM 2020)
+    commercialization_disclosure: Mapped[str] = mapped_column(String(60), default="")
+    benefit_sharing_tier: Mapped[str] = mapped_column(String(60), default="non_monetary_capacity")
+    dsi_sequence_derived: Mapped[bool] = mapped_column(Boolean, default=False)
     release_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -473,3 +477,37 @@ class ReferenceSequence(Base):
     dna_sequence: Mapped[str] = mapped_column(Text)
     taonga_species: Mapped[bool] = mapped_column(Boolean, default=False)
     provenance_territory: Mapped[str] = mapped_column(String(200), default="")
+
+
+class BenefitSharingObligation(Base):
+    __tablename__ = "benefit_sharing_obligations"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
+    community_id: Mapped[str] = mapped_column(String(64), ForeignKey("communities.id"), index=True)
+    request_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("research_requests.id"), nullable=True, index=True
+    )
+    agreement_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("agreements.id"), nullable=True, index=True
+    )
+    product_request_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("research_product_requests.id"), nullable=True, index=True
+    )
+    dataset_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("datasets.id"), nullable=True, index=True
+    )
+    # "non_monetary_capacity" | "milestone_and_royalty"
+    obligation_tier: Mapped[str] = mapped_column(String(60), default="non_monetary_capacity")
+    commercial_use_declared: Mapped[bool] = mapped_column(Boolean, default=False)
+    dsi_derived: Mapped[bool] = mapped_column(Boolean, default=True)
+    description: Mapped[str] = mapped_column(Text)
+    monetary_terms_summary: Mapped[str] = mapped_column(Text, default="")
+    # "pledged" | "in_progress" | "fulfilled" | "waived" | "breached"
+    fulfillment_status: Mapped[str] = mapped_column(String(40), default="pledged", index=True)
+    fulfillment_evidence: Mapped[str] = mapped_column(Text, default="")
+    created_by_user_id: Mapped[str] = mapped_column(String(80), default="")
+    created_by_name: Mapped[str] = mapped_column(String(200), default="")
+    verified_by_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    fulfilled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

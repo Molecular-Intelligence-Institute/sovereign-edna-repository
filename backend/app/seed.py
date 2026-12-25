@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Agreement,
+    BenefitSharingObligation,
     Community,
     CommunityPolicy,
     CulturalCertification,
@@ -1287,6 +1288,30 @@ def seed_if_empty(db: Session) -> bool:
                 provenance_territory="Tidelands Estuary & Saltmarsh (Fictional)",
             ),
         ]
+    )
+    db.flush()
+
+    # 11b. Seed fictional Benefit-Sharing Obligation (non-monetary capacity tier, Fox NEJM 2020)
+    db.add(
+        BenefitSharingObligation(
+            id="bso-group-a-training-001",
+            community_id=comm.id,
+            request_id=ws1.request_id,
+            agreement_id=ws1.agreement_id,
+            dataset_id=ws1.dataset_ids[0] if ws1.dataset_ids else None,
+            obligation_tier="non_monetary_capacity",
+            commercial_use_declared=False,
+            dsi_derived=True,
+            description=(
+                "Deliver two hands-on watershed eDNA bioinformatics training workshops for Tidelands fisheries staff "
+                "and co-author plain-language restoration briefs with community stewards."
+            ),
+            monetary_terms_summary="",
+            fulfillment_status="in_progress",
+            fulfillment_evidence="Workshop 1 scheduled with Tidelands Fisheries Team; training syllabus shared.",
+            created_by_user_id="usr-steward-nadia",
+            created_by_name="Nadia Tahoma (Data Steward)",
+        )
     )
     db.flush()
 

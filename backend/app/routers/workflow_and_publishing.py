@@ -37,6 +37,7 @@ from app.services.dwca_publisher import build_darwin_core_archive
 from app.services.ledger import append_ledger_entry
 from app.services.policy_engine import (
     apply_spatial_precision,
+    evaluate_benefit_sharing_gate,
     evaluate_dataset_read,
     evaluate_obis_gbif_publish,
     get_active_policy,
@@ -279,6 +280,35 @@ def submit_gate2_detailed_request(
             detail=f"Request in status '{req.status}' cannot submit Gate 2 details (must pass Gate 1 first).",
         )
 
+    pol = get_active_policy(db, req.community_id)
+    bs_decision = evaluate_benefit_sharing_gate(
+        policy=pol,
+        gate="GATE_2",
+        commercial_use_intended=payload.commercial_use_intended,
+        dsi_sequence_derived=payload.dsi_sequence_derived,
+        benefit_sharing_tier=payload.benefit_sharing_tier,
+    )
+    if not bs_decision.allowed:
+        append_ledger_entry(
+            db,
+            community_id=req.community_id,
+            actor_id=actor.user_id,
+            actor_name=actor.display_name,
+            actor_role=",".join(actor.roles),
+            action_type="BENEFIT_SHARING_POLICY_DENIED",
+            target_objects={
+                "request_id": req.id,
+                "gate": "GATE_2",
+                "commercial_use_intended": payload.commercial_use_intended,
+                "dsi_sequence_derived": payload.dsi_sequence_derived,
+                "benefit_sharing_tier": payload.benefit_sharing_tier,
+            },
+            policy_version_id=bs_decision.policy_version_id,
+            rationale=bs_decision.reason,
+        )
+        db.commit()
+        raise HTTPException(status_code=403, detail=bs_decision.reason)
+
     req.detailed_objectives_and_methods = payload.detailed_objectives_and_methods
     req.requested_scope = payload.requested_scope
     req.requested_team_user_ids = payload.requested_team_user_ids
@@ -288,7 +318,6 @@ def submit_gate2_detailed_request(
     req.status = "gate2_dauc_review"
     req.current_gate = "GATE_2"
 
-    pol = get_active_policy(db, req.community_id)
     entry = append_ledger_entry(
         db,
         community_id=req.community_id,
@@ -389,6 +418,8 @@ def record_gate2_review_or_decision(
             req.standing_conditions = payload.standing_conditions
 
         store = ObjectStore()
+        pol_for_agr = get_active_policy(db, comm.id)
+        bs_rules = (pol_for_agr.policy_json.get("benefit_sharing_rules", {}) if pol_for_agr else {})
         agr_terms = {
             "agreement_type": "data_transfer_ownership_and_use",
             "retained_tribal_ownership": True,
@@ -396,6 +427,12 @@ def record_gate2_review_or_decision(
             "report_results_back_required": True,
             "approved_user_ids": approved_people,
             "standing_conditions": req.standing_conditions,
+            "benefit_sharing_clause": {
+                "commercial_use_allowed": bs_rules.get("commercial_use_allowed", False),
+                "bioprospecting_prohibited": bs_rules.get("bioprospecting_prohibited", True),
+                "dsi_obligations_enabled": bs_rules.get("dsi_obligations_enabled", True),
+                "required_tier": bs_rules.get("required_tier", "non_monetary_capacity"),
+            },
         }
         agr_uri = store.put_bytes(
             ObjectStore.build_community_key(comm.slug, "agreements", f"agr_use_{req.id}.json"),
@@ -739,6 +776,9 @@ def list_gate3_product_requests(
                 "product_overview": p.product_overview,
                 "product_payload_preview": p.product_payload_preview,
                 "status": p.status,
+                "commercialization_disclosure": p.commercialization_disclosure,
+                "benefit_sharing_tier": p.benefit_sharing_tier,
+                "dsi_sequence_derived": p.dsi_sequence_derived,
                 "release_id": p.release_id,
                 "created_at": p.created_at.isoformat(),
                 "reviews": [
@@ -798,6 +838,46 @@ def create_gate3_product_request(
             status_code=403,
             detail="Denied: Publishing to OBIS or GBIF can only be initiated by the governing community.",
         )
+
+    effective_disclosure = (
+        payload.commercialization_disclosure
+        if payload.commercialization_disclosure is not None
+        else ("non_commercial_only" if by_community else None)
+    )
+    effective_tier = payload.benefit_sharing_tier or pol.policy_json.get("benefit_sharing_rules", {}).get(
+        "required_tier", "non_monetary_capacity"
+    )
+    bs_decision = evaluate_benefit_sharing_gate(
+        policy=pol,
+        gate="GATE_3",
+        commercial_use_intended=payload.commercial_use_intended,
+        dsi_sequence_derived=payload.dsi_sequence_derived,
+        benefit_sharing_tier=effective_tier,
+        commercialization_disclosure=effective_disclosure,
+        is_community_initiated=by_community,
+    )
+    if not bs_decision.allowed:
+        append_ledger_entry(
+            db,
+            community_id=comm.id,
+            actor_id=actor.user_id,
+            actor_name=actor.display_name,
+            actor_role=",".join(actor.roles),
+            action_type="BENEFIT_SHARING_POLICY_DENIED",
+            target_objects={
+                "dataset_id": payload.dataset_id,
+                "workspace_id": payload.workspace_id,
+                "gate": "GATE_3",
+                "product_type": payload.product_type,
+                "commercialization_disclosure": effective_disclosure,
+                "commercial_use_intended": payload.commercial_use_intended,
+                "dsi_sequence_derived": payload.dsi_sequence_derived,
+            },
+            policy_version_id=bs_decision.policy_version_id,
+            rationale=bs_decision.reason,
+        )
+        db.commit()
+        raise HTTPException(status_code=403, detail=bs_decision.reason)
 
     preview: dict = {"product_type": payload.product_type}
     if is_biodiv_publish:
@@ -873,6 +953,9 @@ def create_gate3_product_request(
         product_overview=payload.product_overview,
         product_payload_preview=preview,
         status="pending_dauc",
+        commercialization_disclosure=effective_disclosure or "",
+        benefit_sharing_tier=effective_tier,
+        dsi_sequence_derived=payload.dsi_sequence_derived,
     )
     db.add(prod)
     db.flush()

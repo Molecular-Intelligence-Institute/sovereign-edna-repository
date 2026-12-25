@@ -48,6 +48,7 @@ This containerized platform — developed as an open-source reference architectu
 | **4. Ledger Verification CLI & Sample Audit Report** | [`backend/cli/verify_ledger.py`](backend/cli/verify_ledger.py), [`docs/SAMPLE_AUDIT_REPORT.pdf`](docs/SAMPLE_AUDIT_REPORT.pdf), [`docs/SAMPLE_LEDGER_EXPORT.json`](docs/SAMPLE_LEDGER_EXPORT.json) |
 | **5. Automated Test Suite (`pytest`)** | [`backend/tests/test_sovereign_repository.py`](backend/tests/test_sovereign_repository.py) |
 | **6. Data Upload, Update Tracking & Role Visibility Guide** | [`docs/USER_AND_UPLOAD_GUIDE.md`](docs/USER_AND_UPLOAD_GUIDE.md) |
+| **7. OCAP® / CARE / NZ Māori Framework Comparison Grid** | [`docs/FRAMEWORK_COMPARISON.md`](docs/FRAMEWORK_COMPARISON.md) |
 
 ---
 

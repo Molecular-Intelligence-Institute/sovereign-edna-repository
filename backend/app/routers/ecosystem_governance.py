@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_actor
 from app.database import get_db
 from app.models import (
+    BenefitSharingObligation,
     Community,
     CulturalCertification,
     Dataset,
@@ -19,6 +20,8 @@ from app.models import (
 )
 from app.schemas import (
     ActorContext,
+    BenefitSharingObligationCreate,
+    BenefitSharingStatusUpdatePayload,
     CulturalCertificationCreate,
     DecertifyPayload,
     InterimGovernanceUpdatePayload,
@@ -714,3 +717,171 @@ def revoke_reference_library(
         "revoked_workspace_ids": previous_workspaces,
         "ledger_entry_hash": entry.entry_hash,
     }
+
+
+VALID_OBLIGATION_TIERS = {"non_monetary_capacity", "milestone_and_royalty"}
+VALID_FULFILLMENT_STATUSES = {"pledged", "in_progress", "fulfilled", "waived", "breached"}
+
+
+def _serialize_benefit_obligation(ob: BenefitSharingObligation) -> dict:
+    return {
+        "id": ob.id,
+        "community_id": ob.community_id,
+        "request_id": ob.request_id,
+        "agreement_id": ob.agreement_id,
+        "product_request_id": ob.product_request_id,
+        "dataset_id": ob.dataset_id,
+        "obligation_tier": ob.obligation_tier,
+        "commercial_use_declared": ob.commercial_use_declared,
+        "dsi_derived": ob.dsi_derived,
+        "description": ob.description,
+        "monetary_terms_summary": ob.monetary_terms_summary,
+        "fulfillment_status": ob.fulfillment_status,
+        "fulfillment_evidence": ob.fulfillment_evidence,
+        "created_by_user_id": ob.created_by_user_id,
+        "created_by_name": ob.created_by_name,
+        "verified_by_name": ob.verified_by_name,
+        "created_at": ob.created_at.isoformat() if ob.created_at else None,
+        "updated_at": ob.updated_at.isoformat() if ob.updated_at else None,
+        "fulfilled_at": ob.fulfilled_at.isoformat() if ob.fulfilled_at else None,
+    }
+
+
+@router.get("/benefit-sharing")
+def list_benefit_sharing_obligations(
+    community_id: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    actor: ActorContext = Depends(require_actor),
+):
+    stmt = select(BenefitSharingObligation).order_by(BenefitSharingObligation.created_at.desc())
+    if community_id:
+        stmt = stmt.where(BenefitSharingObligation.community_id == community_id)
+    rows = list(db.scalars(stmt).all())
+    policy_rules = {}
+    if community_id:
+        pol = get_active_policy(db, community_id)
+        if pol:
+            policy_rules = pol.policy_json.get("benefit_sharing_rules", {})
+    return {
+        "obligations": [_serialize_benefit_obligation(ob) for ob in rows],
+        "active_policy_rules": policy_rules,
+    }
+
+
+@router.post("/benefit-sharing")
+def create_benefit_sharing_obligation(
+    payload: BenefitSharingObligationCreate,
+    db: Session = Depends(get_db),
+    actor: ActorContext = Depends(require_actor),
+):
+    comm = db.get(Community, payload.community_id)
+    if comm is None:
+        raise HTTPException(status_code=404, detail="Community not found.")
+    if payload.obligation_tier not in VALID_OBLIGATION_TIERS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"obligation_tier must be one of {sorted(VALID_OBLIGATION_TIERS)}.",
+        )
+    is_steward = is_community_steward_or_leader(actor, comm.id)
+    if not is_steward:
+        req = db.get(ResearchRequest, payload.request_id) if payload.request_id else None
+        if req is None or (
+            actor.user_id != req.requester_user_id and actor.user_id not in (req.approved_team_user_ids or [])
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Only a Data Steward/Tribal Decision Maker or the request's researcher may record a benefit-sharing obligation.",
+            )
+
+    ob = BenefitSharingObligation(
+        community_id=comm.id,
+        request_id=payload.request_id,
+        agreement_id=payload.agreement_id,
+        product_request_id=payload.product_request_id,
+        dataset_id=payload.dataset_id,
+        obligation_tier=payload.obligation_tier,
+        commercial_use_declared=payload.commercial_use_declared,
+        dsi_derived=payload.dsi_derived,
+        description=payload.description,
+        monetary_terms_summary=payload.monetary_terms_summary,
+        fulfillment_status="pledged",
+        created_by_user_id=actor.user_id,
+        created_by_name=actor.display_name,
+    )
+    db.add(ob)
+    db.flush()
+
+    pol = get_active_policy(db, comm.id)
+    entry = append_ledger_entry(
+        db,
+        community_id=comm.id,
+        actor_id=actor.user_id,
+        actor_name=actor.display_name,
+        actor_role=",".join(actor.roles),
+        action_type="BENEFIT_SHARING_OBLIGATION_RECORDED",
+        target_objects={
+            "obligation_id": ob.id,
+            "request_id": ob.request_id,
+            "obligation_tier": ob.obligation_tier,
+            "commercial_use_declared": ob.commercial_use_declared,
+            "dsi_derived": ob.dsi_derived,
+        },
+        policy_version_id=f"v{pol.version}" if pol else "v0",
+        rationale=ob.description,
+    )
+    db.commit()
+    return {"obligation": _serialize_benefit_obligation(ob), "ledger_entry_hash": entry.entry_hash}
+
+
+@router.post("/benefit-sharing/{obligation_id}/status")
+def update_benefit_sharing_status(
+    obligation_id: str,
+    payload: BenefitSharingStatusUpdatePayload,
+    db: Session = Depends(get_db),
+    actor: ActorContext = Depends(require_actor),
+):
+    ob = db.get(BenefitSharingObligation, obligation_id)
+    if ob is None:
+        raise HTTPException(status_code=404, detail="Benefit-sharing obligation not found.")
+    if payload.fulfillment_status not in VALID_FULFILLMENT_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"fulfillment_status must be one of {sorted(VALID_FULFILLMENT_STATUSES)}.",
+        )
+    steward_only_statuses = {"fulfilled", "waived", "breached"}
+    if payload.fulfillment_status in steward_only_statuses:
+        _require_steward(actor, ob.community_id)
+    elif not is_community_steward_or_leader(actor, ob.community_id):
+        if ob.created_by_user_id != actor.user_id:
+            raise HTTPException(
+                status_code=403,
+                detail="Only a governing steward or the obligation owner may update status.",
+            )
+
+    prev_status = ob.fulfillment_status
+    ob.fulfillment_status = payload.fulfillment_status
+    ob.fulfillment_evidence = payload.fulfillment_evidence
+    if payload.fulfillment_status in steward_only_statuses:
+        ob.verified_by_name = actor.display_name
+    if payload.fulfillment_status == "fulfilled":
+        ob.fulfilled_at = datetime.now(timezone.utc)
+
+    pol = get_active_policy(db, ob.community_id)
+    entry = append_ledger_entry(
+        db,
+        community_id=ob.community_id,
+        actor_id=actor.user_id,
+        actor_name=actor.display_name,
+        actor_role=",".join(actor.roles),
+        action_type="BENEFIT_SHARING_STATUS_UPDATED",
+        target_objects={
+            "obligation_id": ob.id,
+            "previous_status": prev_status,
+            "new_status": ob.fulfillment_status,
+            "obligation_tier": ob.obligation_tier,
+        },
+        policy_version_id=f"v{pol.version}" if pol else "v0",
+        rationale=payload.fulfillment_evidence,
+    )
+    db.commit()
+    return {"obligation": _serialize_benefit_obligation(ob), "ledger_entry_hash": entry.entry_hash}

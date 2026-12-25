@@ -351,3 +351,36 @@ To close the governance and eDNA-privacy gaps identified in Adams, Roberts & Wil
 | `privacy_guard_rules` | `human_dna_withheld_statement` | `string` | Standard provenance notice populated into `informationWithheld` / audit metadata when human DNA reads are quarantined. |
 | `privacy_guard_rules` | `haplotype_withheld_statement` | `string` | Standard provenance notice populated into `informationWithheld` / audit metadata when population-level haplotype data are redacted. |
 
+---
+
+## 7. Benefit-Sharing & Commercialization Clauses (`benefit_sharing_rules`)
+
+To address Digital Sequence Information (DSI) and anti-extractive benefit-sharing obligations (Fox, *NEJM* 2020), `community_policies.policy_json` includes an optional declarative `benefit_sharing_rules` block:
+
+```json
+{
+  "benefit_sharing_rules": {
+    "commercial_use_allowed": false,
+    "bioprospecting_prohibited": true,
+    "dsi_obligations_enabled": true,
+    "required_tier": "non_monetary_capacity",
+    "require_disclosure_on_gate3": true,
+    "require_benefit_sharing_plan_on_gate2": true,
+    "non_commercial_withheld_statement": "Commercial bioprospecting, patenting, or monetization of Digital Sequence Information (DSI) is prohibited under governing community benefit-sharing policy (TK Non-Commercial / CARE Principles)."
+  }
+}
+```
+
+| Field | Type | Purpose & Runtime Enforcement |
+| :--- | :--- | :--- |
+| `commercial_use_allowed` | `boolean` | Default `false`. When `false`, Gate 2 and Gate 3 requests declaring commercial intent are denied (`403`) and logged as `BENEFIT_SHARING_POLICY_DENIED`. |
+| `bioprospecting_prohibited` | `boolean` | When `true`, blocks commercial requests flagged as `dsi_sequence_derived=true`. |
+| `dsi_obligations_enabled` | `boolean` | Tracks Digital Sequence Information (DSI) provenance on executed agreements, Gate 3 requests, and `benefit_sharing_obligations` records. |
+| `required_tier` | `string` | One of `"none"`, `"non_monetary_capacity"`, or `"milestone_and_royalty"`. When `"milestone_and_royalty"`, commercial requests must declare matching tier terms. |
+| `require_disclosure_on_gate3` | `boolean` | When `true`, researcher-initiated Gate 3 product requests must supply `commercialization_disclosure` (`"non_commercial_only"` or `"commercial_intent_disclosed"`). |
+| `require_benefit_sharing_plan_on_gate2` | `boolean` | Flags Gate 2 benefit-sharing clause inclusion inside executed `data_transfer_ownership_and_use` agreements. |
+| `non_commercial_withheld_statement` | `string` | Rationale returned and recorded in the signed ledger when commercial/bioprospecting use is denied. |
+
+Fulfillment of pledged obligations (`pledged` -> `in_progress` -> `fulfilled` / `waived` / `breached`) is tracked via `/api/ecosystem/benefit-sharing` and recorded in the Ed25519-signed hash-chained ledger (`BENEFIT_SHARING_OBLIGATION_RECORDED`, `BENEFIT_SHARING_STATUS_UPDATED`).
+
+
